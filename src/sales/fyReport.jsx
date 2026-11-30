@@ -28,7 +28,7 @@ export function FiscalYearReport({ T, orders, quotes = [], leads = [], adSpend =
   const [fy, setFy] = useState(() => { const m = +t.slice(5, 7); const d = m === 12 || m === 1 ? fyNow - 1 : fyNow; return fys.includes(d) ? d : fys[0] || fyNow; });
   const box = useRef(null);
   const inProgress = fy === fyNow;
-  const from = fyStart(fy), to = inProgress ? t : fyEnd(fy);
+  const from = fyStart(fy), to = fyEnd(fy); // always the whole fiscal year (Dec 1 – Nov 30), compared with the whole year before
   const pFrom = shift(from, -1), pTo = shift(to, -1);
   const hasPrev = orders.some(o => o.date >= pFrom && o.date <= pTo);
   const firstDay = useMemo(() => orders.reduce((m, o) => (!m || o.date < m ? o.date : m), ""), [orders]);
@@ -60,7 +60,7 @@ export function FiscalYearReport({ T, orders, quotes = [], leads = [], adSpend =
   const firstOrder = useMemo(() => { const m = new Map(); orders.forEach(o => { const k = o.cust?.key; if (!m.has(k) || o.date < m.get(k)) m.set(k, o.date); }); return m; }, [orders]);
   const newCust = from > firstDay && hasPrev ? [...cur.cust].filter(k => firstOrder.get(k) >= from).length : null;
   const trend = useMemo(() => [...fys].filter(y => y <= fy).sort((a, b) => a - b).slice(-4).map(y => {
-    const a = fyStart(y), b = y === fyNow ? t : fyEnd(y); const s = orders.filter(o => o.date >= a && o.date <= b);
+    const a = fyStart(y), b = fyEnd(y); const s = orders.filter(o => o.date >= a && o.date <= b);
     return { fy: y, sales: s.reduce((x, o) => x + amt(o), 0), n: s.length, partial: y === fyNow, sinceStart: a < firstDay };
   }), [fys, fy, orders, opts]); // eslint-disable-line
 
@@ -87,7 +87,7 @@ export function FiscalYearReport({ T, orders, quotes = [], leads = [], adSpend =
   const cats = [...new Set([...cur.cat.keys(), ...prev.cat.keys()])].map(k => [k, cur.cat.get(k) || 0, prev.cat.get(k) || 0]).sort((a, b) => b[1] - a[1]);
   const catTotal = cats.reduce((s, c) => s + c[1], 0);
   const label = `FY${fy}`, plabel = `FY${fy - 1}`;
-  const period = inProgress ? `Dec 1, ${fy - 1} – today (year in progress; compared with the same dates last year)` : `Dec 1, ${fy - 1} – Nov 30, ${fy}`;
+  const period = `Dec 1, ${fy - 1} – Nov 30, ${fy}`;
 
   const print = () => {
     const el = box.current?.cloneNode(true); if (!el) return;
@@ -108,7 +108,7 @@ export function FiscalYearReport({ T, orders, quotes = [], leads = [], adSpend =
   return <div style={{ flex: 1, minWidth: 0 }}>
     <div data-noprint style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 10, flexWrap: "wrap" }}>
       <b style={{ fontSize: 12, color: T.text }}>Fiscal year</b>
-      <select value={fy} onChange={e => setFy(+e.target.value)} style={{ height: 28, fontSize: 12 }}>{fys.map(y => <option key={y} value={y}>FY{y} (Dec {y - 1} – Nov {y}){y === fyNow ? " — in progress" : ""}</option>)}</select>
+      <select value={fy} onChange={e => setFy(+e.target.value)} style={{ height: 28, fontSize: 12 }}>{fys.map(y => <option key={y} value={y}>Fiscal Year {y} (Dec 1, {y - 1} – Nov 30, {y})</option>)}</select>
       <div style={{ flex: 1 }} />
       <button className="btn-gold" style={{ padding: "6px 14px", fontSize: 11 }} onClick={print}>Print / PDF</button>
     </div>
@@ -116,13 +116,14 @@ export function FiscalYearReport({ T, orders, quotes = [], leads = [], adSpend =
       <div style={{ display: "flex", alignItems: "flex-end", gap: 16, borderBottom: `3px solid ${INK}`, paddingBottom: 10 }}>
         <div style={{ flex: 1 }}>
           <div style={{ fontSize: 11, letterSpacing: ".2em", textTransform: "uppercase", color: SUB }}>BMP Supplies Inc.</div>
-          <div style={{ fontSize: 26, fontWeight: 800, letterSpacing: "-.01em" }}>{label} Year-End Report</div>
-          <div style={{ fontSize: 13, color: SUB }}>Sales &amp; marketing · {period}</div>
+          <div style={{ fontSize: 26, fontWeight: 800, letterSpacing: "-.01em" }}>Fiscal Year {fy}</div>
+          <div style={{ fontSize: 13, color: SUB }}>{period} · Year-end sales &amp; marketing report</div>
         </div>
       </div>
       <div style={{ fontSize: 11, color: SUB, background: PALE, padding: "8px 10px", marginTop: 10, lineHeight: 1.5 }}>
         <b style={{ color: INK }}>Sales here are straight sales from order confirmations</b> (Brooks + Calgary, before tax{opts.includeFreight ? ", freight included" : ", freight left out"}) — <b style={{ color: INK }}>not net income or profit</b>. USD orders are converted to CAD at {rate}.
         {!hasPrev && <> There's no order data for {plabel}, so comparisons are blank.</>}
+        {inProgress && <> Fiscal Year {fy} isn't finished yet, so its numbers are up to today and will grow until Nov 30.</>}
       </div>
 
       {/* Headline numbers */}
@@ -147,7 +148,7 @@ export function FiscalYearReport({ T, orders, quotes = [], leads = [], adSpend =
             <div style={{ flex: 1, background: PALE, height: 16 }}><div style={{ width: `${x.sales / maxT * 100}%`, height: "100%", background: x.fy === fy ? GOLD : BAR_PREV }} /></div>
             <span style={{ width: 92, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{fmtMoney(x.sales)}</span>
           </div>)}
-          <div style={{ fontSize: 10, color: SUB, marginTop: 4 }}>{trend.some(x => x.partial) ? "Current year = so far. " : ""}{trend.some(x => x.sinceStart) ? `Order data starts ${firstDay}.` : ""}</div>
+          <div style={{ fontSize: 10, color: SUB, marginTop: 4 }}>{trend.some(x => x.partial) ? `FY${fyNow} isn't finished yet. ` : ""}{trend.some(x => x.sinceStart) ? `Order data starts ${firstDay}.` : ""}</div>
         </div>
         <div>
           {h2(`Sales by month — ${label} vs ${plabel}`)}

@@ -184,6 +184,12 @@ Live: https://saleshub.bmpsupplies.com (also https://paullinde-oss.github.io/sal
   only adds `quoteLinks` — it doesn't change the quote. "No order needed" (`settings.wonNoOrder[quoteId]` {by, at}, undo-able)
   keeps the quote Won but drops it from the audit; the report shows it as "No order needed". Reports → Won quotes → orders lists all Won quotes
   ("Not linked yet" rows).
+- **Fiscal year-end report** (Reports → Sales → "Fiscal year-end report (sales & marketing)"; `src/sales/fyReport.jsx`; hidden for
+  "own accounts only" users = not John): pick a FY; vs the same dates of the year before (year in progress = to date); sales = order
+  confirmations before tax (freight per the toggle) — **not net income** (said on the report). KPIs, sales by FY (every year with data),
+  months vs last FY, **Top 5 companies rolled up by parent company** (`parentOf` / `DEFAULT_PARENTS` in accounts.js — Hanes = Hanes Geo +
+  Terrafix; Core and Main = Core and Main + Earth Savers + ACF West; editable per account in Settings → Customer accounts → Parent
+  company), categories, customer mix, quotes (by quote date), leads (by last-contact date) + ad spend (calendar year). Print / PDF.
 - **Year in Review** (`src/sales/yearInReview.js`, Reports → Year-End customer reports and the customer
   page button): two pages, **calendar year vs previous calendar year** (year in progress = Jan 1 →
   today vs same dates), dollars shown, mainly for distributors. Page 1: KPIs, month chart, spending by

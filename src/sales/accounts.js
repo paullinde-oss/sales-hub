@@ -99,3 +99,12 @@ export function customerOf(order, accounts, aliases, custTypes = {}) {
   return { key, name: raw, rep: "Unassigned", type: custTypes[key] || "End User", matched: false };
 }
 
+
+// ── Parent companies (Paul, Nov 2026): accounts owned by the same company roll up in the
+// Fiscal year-end report. Set per account in Settings → Customer accounts ("Parent company");
+// these are the starting values for accounts that haven't had one set ("" = none).
+export const DEFAULT_PARENTS = {
+  "Hanes Geo (USA)": "Hanes", "Terrafix": "Hanes",
+  "Core and Main": "Core and Main", "Core and Main (Earth Savers)": "Core and Main", "ACF West (USA)": "Core and Main",
+};
+export const parentOf = acct => acct ? (acct.parent !== undefined ? (String(acct.parent || "").trim() || acct.name) : DEFAULT_PARENTS[acct.name] || acct.name) : "";

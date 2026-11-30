@@ -3,7 +3,7 @@
 // by day / week / month / fiscal year, by customer account, SKU, rep and location.
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { collection, doc, onSnapshot, setDoc, deleteDoc, deleteField } from "firebase/firestore";
-import { DEFAULT_ACCOUNTS, REPS, SALES_REP, normName, matchAccount } from "./accounts";
+import { DEFAULT_ACCOUNTS, REPS, SALES_REP, normName, matchAccount, DEFAULT_PARENTS } from "./accounts";
 import { isDropboxConnected, startDropboxAuth, disconnectDropbox, redirectUri, browseFolder, accountInfo, dropboxRefreshToken } from "./dropbox";
 import { syncOrders } from "./sync";
 import { Loader } from "../Loader";
@@ -20,6 +20,7 @@ import WrappedReport from "./WrappedReport";
 import { buildCatalog, suggestSkus, isGenericSku } from "./skus";
 import { SkuLink } from "../products/ProductPreview";
 import IncomeStatement from "./IncomeStatement";
+import { FiscalYearReport } from "./fyReport";
 import { ProductionReport, PRODUCTION_REPORTS } from "./productionReports";
 import { QuoteWinRateReport, OpenPipelineReport, QuoteToOrderReport, LeadReport, SalesForecastReport, ReorderReport, ProductTrendsReport } from "./pipelineReports";
 import {
@@ -1172,6 +1173,7 @@ function ProductTable({ T, rows, mode }) {
 // ═════════════════════════════════════════════════════════════════════════════
 const REPORTS = [
   ["__h", "Sales"],
+  ["fyreport", "Fiscal year-end report (sales & marketing)", "team"],
   ["yearend", "Year-End customer reports (PDF)"],
   ["wrapped", "🎉 BMP Supplies Wrapped (year in fun facts)"],
   ["salesrep", `${SALES_REP}'s sales`],
@@ -1338,14 +1340,15 @@ function ReportsView({ T, db, orders, settings, opts, currencyMode, openAccount,
   return (
     <div style={{ display: "flex", gap: 16,}}>
       <div style={{ width: 230, flexShrink: 0, display: "flex", flexDirection: "column", gap: 2 }}>
-        {REPORTS.filter(r => (r[2] !== "leads" || canSeeLeads) && (r[2] !== "margins" || canCosts)).map(([k, l], i) => k === "__h" ? (
+        {REPORTS.filter(r => (r[2] !== "leads" || canSeeLeads) && (r[2] !== "margins" || canCosts) && (r[2] !== "team" || !ownOnly)).map(([k, l], i) => k === "__h" ? (
           // Section heading: gold title with a rule running under it, extra space above each new section
           <div key={"h" + i} style={{ margin: i ? "20px 0 6px" : "0 0 6px", padding: "0 10px 6px", borderBottom: `2px solid ${T.gold}`, fontSize: 11, textTransform: "uppercase", letterSpacing: ".12em", color: T.gold, fontWeight: 700 }}>{l}</div>
         ) : (
           <button key={k} onClick={() => setRep(k)} style={{ textAlign: "left", background: rep === k ? T.activeBg : "transparent", border: "none", borderLeft: `2px solid ${rep === k ? T.gold : "transparent"}`, color: rep === k ? T.text : T.subtext, padding: "7px 10px 7px 14px", fontSize: 12 }}>{l}</button>
         ))}
       </div>
-      {PRODUCTION_REPORTS.includes(rep) ? <div style={{ flex: 1, minWidth: 0 }}><ProductionReport key={rep} T={T} rep={rep} orders={orders} products={products} categories={categories} quotes={quotes} loadStock={loadStock} /></div>
+      {rep === "fyreport" && !ownOnly ? <FiscalYearReport T={T} orders={orders} quotes={quotes} leads={leads} adSpend={adSpend} settings={settings} opts={opts} categories={categories} canSeeLeads={canSeeLeads} />
+      : PRODUCTION_REPORTS.includes(rep) ? <div style={{ flex: 1, minWidth: 0 }}><ProductionReport key={rep} T={T} rep={rep} orders={orders} products={products} categories={categories} quotes={quotes} loadStock={loadStock} /></div>
       : rep === "income" && canCosts ? <div style={{ flex: 1, minWidth: 0 }}><CostGate T={T} costs={costs} loginName={loginName}><IncomeStatement T={T} costs={costs} loginName={loginName} /></CostGate></div>
       : rep === "mcheck" && canCosts ? <div style={{ flex: 1, minWidth: 0 }}><CostGate T={T} costs={costs} loginName={loginName}><PriceMarginCheck T={T} products={products} categories={categories} costs={costs?.costs || {}} /></CostGate></div>
       : MARGIN_REPORTS.includes(rep) && canCosts ? <div style={{ flex: 1, minWidth: 0 }}><CostGate T={T} costs={costs} loginName={loginName}><MarginReport key={rep} T={T} rep={rep} orders={orders} settings={settings} costs={costs?.costs || {}} categories={categories} /></CostGate></div>
@@ -1806,14 +1809,16 @@ function SettingsView({ T, db, orders, opts, settings, saveSettings, connected, 
         <button className="btn" onClick={() => { setDirty(true); setAccts([{ name: "", rep: "Unassigned", type: "Distributor", terms: [] }, ...accts]); }}>+ Add account</button>
         <button className="btn-gold" style={{ padding: "5px 14px", fontSize: 11, opacity: dirty ? 1 : .5 }} disabled={!dirty} onClick={saveAccts}>Save accounts</button>
       </div>}>
-        <div style={{ fontSize: 11, color: T.tableHeadText, marginBottom: 8 }}>"Also matches" are other spellings that appear on OCs (comma separated). The longest match wins, so "Core and Main Earth Savers" goes to Earth Savers, not Core and Main.</div>
+        <datalist id="acct-parents">{[...new Set([...Object.values(DEFAULT_PARENTS), ...accts.map(a => a.parent).filter(Boolean)])].map(p => <option key={p} value={p} />)}</datalist>
+        <div style={{ fontSize: 11, color: T.tableHeadText, marginBottom: 8 }}><b>Parent company</b>: accounts owned by the same company (e.g. Terrafix and Hanes Geo → Hanes) are added together in the Fiscal year-end report. "Also matches" are other spellings that appear on OCs (comma separated). The longest match wins, so "Core and Main Earth Savers" goes to Earth Savers, not Core and Main.</div>
         <table className="data-table">
-          <thead><tr><th>Account</th><th>Held by</th><th>Type</th><th>Website (for logo)</th><th>Also matches</th><th></th></tr></thead>
+          <thead><tr><th>Account</th><th>Held by</th><th>Type</th><th title="Accounts owned by the same company roll up under it in the Fiscal year-end report">Parent company</th><th>Website (for logo)</th><th>Also matches</th><th></th></tr></thead>
           <tbody>{accts.map((a, i) => (
             <tr key={i}>
               <td><input value={a.name} onChange={e => upd(i, { name: e.target.value })} style={{ width: "100%", height: 24, fontSize: 12 }} /></td>
               <td><select value={a.rep} onChange={e => upd(i, { rep: e.target.value })} style={{ height: 24, fontSize: 11 }}>{REPS.map(r => <option key={r}>{r}</option>)}</select></td>
               <td><select value={a.type} onChange={e => upd(i, { type: e.target.value })} style={{ height: 24, fontSize: 11 }}><option>Distributor</option><option>End User</option></select></td>
+              <td><input list="acct-parents" value={a.parent !== undefined ? a.parent : DEFAULT_PARENTS[a.name] || ""} placeholder="—" title="Same company as other accounts? Type the parent's name (e.g. Hanes)" onChange={e => upd(i, { parent: e.target.value })} style={{ width: 130, height: 24, fontSize: 11 }} /></td>
               <td><input value={a.website || ""} placeholder="e.g. whitecap.com" onChange={e => upd(i, { website: e.target.value })} style={{ width: 150, height: 24, fontSize: 11 }} /></td>
               <td><input value={(a.terms || []).join(", ")} onChange={e => upd(i, { terms: e.target.value.split(",").map(s => s.trim()).filter(Boolean) })} style={{ width: "100%", height: 24, fontSize: 11 }} /></td>
               <td><button className="btn-del" onClick={() => { setDirty(true); setAccts(accts.filter((_, j) => j !== i)); }}>×</button></td>

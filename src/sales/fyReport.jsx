@@ -158,7 +158,12 @@ export function FiscalYearReport({ T, orders, quotes = [], leads = [], adSpend =
             </div>)}
           </div>
           <div style={{ display: "flex", gap: 6, fontSize: 10, color: SUB, marginTop: 3 }}>{MON.map(m => <div key={m} style={{ flex: 1, textAlign: "center" }}>{m}</div>)}</div>
-          <div style={{ fontSize: 10, color: SUB, marginTop: 4 }}><span style={{ display: "inline-block", width: 9, height: 9, background: GOLD, marginRight: 4 }} />{label} <span style={{ display: "inline-block", width: 9, height: 9, background: BAR_PREV, margin: "0 4px 0 10px" }} />{plabel}</div>
+          {hasPrev && <div style={{ display: "flex", gap: 6, fontSize: 9.5, marginTop: 2, fontVariantNumeric: "tabular-nums" }} title={`Change vs the same month in ${plabel}`}>{MON.map((m, i) => {
+            const d = cur.months[i] - prev.months[i], blank = !cur.months[i] && !prev.months[i];
+            const k = Math.abs(d) >= 1000 ? `$${Math.round(Math.abs(d) / 1000).toLocaleString()}k` : `$${Math.round(Math.abs(d))}`;
+            return <div key={m} style={{ flex: 1, textAlign: "center", fontWeight: 600, color: blank ? SUB : d >= 0 ? GREEN : RED, whiteSpace: "nowrap" }}>{blank ? "—" : `${d >= 0 ? "+" : "−"}${k}`}</div>;
+          })}</div>}
+          <div style={{ fontSize: 10, color: SUB, marginTop: 4 }}><span style={{ display: "inline-block", width: 9, height: 9, background: GOLD, marginRight: 4 }} />{label} <span style={{ display: "inline-block", width: 9, height: 9, background: BAR_PREV, margin: "0 4px 0 10px" }} />{plabel}{hasPrev ? <span style={{ marginLeft: 10 }}>· green / red = $ change vs the same month in {plabel}</span> : null}</div>
         </div>
       </div>
 

@@ -1730,7 +1730,7 @@ function SettingsView({ T, db, orders, opts, settings, saveSettings, connected, 
             <input type="date" value={since} onChange={e => setSince(e.target.value)} style={{ height: 28, fontSize: 12 }} />
             <div style={{ fontSize: 10, color: T.tableHeadText, marginTop: 4 }}>Quick pick (saves right away):</div>
             <div style={{ display: "flex", gap: 4, flexWrap: "wrap", marginTop: 3 }}>
-              {[2024, 2025, 2026].map(y => {
+              {Array.from({ length: fyOf(today()) - 2023 }, (_, i) => 2024 + i).map(y => {
                 const d = `${y - 1}-12-01`;
                 return <button key={y} className="btn" style={{ padding: "3px 8px", fontSize: 10, borderColor: since === d ? T.gold : undefined }}
                   onClick={() => { setSince(d); saveSettings({ since: d }); }}>From FY{y}</button>;

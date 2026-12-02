@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useMemo, useCallback, Component, Fragment } from "react";
-import { valueText, hasOptions, optionTotals, optionLabel, linesOf, quoteValue, commonTotal, enableOptions, removeOption, MAX_OPTIONS, pickWonOption, closestOption, WonOptionPicker } from "./quoteOptions";
+import { valueText, hasOptions, optionTotals, optionLabel, linesOf, quoteValue, commonTotal, enableOptions, removeOption, dropEmptyOptions, MAX_OPTIONS, pickWonOption, closestOption, WonOptionPicker } from "./quoteOptions";
 import { initializeApp } from "firebase/app";
 
 const APP_VERSION = "v6.2 — Oct 2026";
@@ -1051,7 +1051,7 @@ export default function SalesHub() {
     setActiveQuote(q);
   }
   function saveQuote(q) {
-    const saved={...q,saved:true,savedBy:loginName,savedDate:new Date().toLocaleDateString("en-CA",{month:"short",day:"numeric",year:"numeric"})};
+    const saved={...dropEmptyOptions(q,true),saved:true,savedBy:loginName,savedDate:new Date().toLocaleDateString("en-CA",{month:"short",day:"numeric",year:"numeric"})};
     // Save to Firebase
     const docId = String(saved.id);
     putDoc(db, "quotes", docId, saved)
@@ -1272,7 +1272,7 @@ ${quoteNumLine}
       quotes={filteredQuotes} allQuotes={quotes}
       activeQuote={activeQuote} setActiveQuote={setActiveQuote}
       createNewQuote={createNewQuote} saveQuote={saveQuote}
-      editQuote={q=>setActiveQuote({...q,saved:false})}
+      editQuote={q=>setActiveQuote({...dropEmptyOptions(q),saved:false})}
       deleteQuote={deleteQuote} duplicateQuote={duplicateQuote}
       deleteConfirm={deleteConfirm} setDeleteConfirm={setDeleteConfirm}
       closeConfirm={closeConfirm} setCloseConfirm={setCloseConfirm}
@@ -1364,7 +1364,7 @@ ${quoteNumLine}
           <TabErrorBoundary tabKey={activeTab}>
           {activeTab==="quotes"&&<TabPage T={T} title="QUOTES"><QuotesTab quotes={filteredQuotes} activeQuote={activeQuote} searchQ={searchQ} setSearchQ={setSearchQ}
             productsCAD={productsCAD} productsUSD={productsUSD} effectiveProductsUSD={effectiveProductsUSD} createNewQuote={createNewQuote}
-            setActiveQuote={setActiveQuote} saveQuote={saveQuote} editQuote={q=>setActiveQuote({...q,saved:false})}
+            setActiveQuote={setActiveQuote} saveQuote={saveQuote} editQuote={q=>setActiveQuote({...dropEmptyOptions(q),saved:false})}
             openEmailModal={openEmailModal} generatePDF={generatePDF} deleteConfirm={deleteConfirm} setDeleteConfirm={setDeleteConfirm} deleteQuote={deleteQuote} duplicateQuote={duplicateQuote} quoteSort={quoteSort} setQuoteSort={setQuoteSort} closeConfirm={closeConfirm} setCloseConfirm={setCloseConfirm} exchangeRate={exchangeRate} onQuoteStatusChange={updateQuoteStatus} T={T}/></TabPage>}
           {activeTab==="sales"&&canSee(currentUser,"sales")&&<SalesSummary T={T} db={db} quotes={quotes} updateQuoteStatus={updateQuoteStatus} loginName={loginName} user={currentUser} bmpLogo={BMP_LOGO_FULL} leads={leads} adSpend={adSpend} canSeeLeads={canSee(currentUser,"leads")} products={productsCAD} categories={categories} subCategories={subCategories} costs={costs} canCosts={canSeeCosts(currentUser)} loadStock={()=>loadStockSheets(false).then(stockBySku)} focus={salesFocus}/>}
           {activeTab==="pipeline"&&(()=>{
@@ -1928,7 +1928,7 @@ function QuoteForm({quote,setQuote,productsCAD,productsUSD,onSave,onEdit,onEmail
     if (quote.saved && onStatusChange) onStatusChange(quote, val);
   }
   function addLI(){setQuote(q=>({...q,lineItems:[...(q.lineItems||[]),{id:newLineItemId(),sku:"",description:"",qty:1,unitPrice:0,increase:0,basePrice:0}]}));}
-  function removeLI(id){setQuote(q=>({...q,lineItems:(q.lineItems||[]).filter(li=>li.id!==id)}));setQtyWarnings(w=>{const n={...w};delete n[id];return n;});}
+  function removeLI(id){setQuote(q=>dropEmptyOptions({...q,lineItems:(q.lineItems||[]).filter(li=>li.id!==id)}));setQtyWarnings(w=>{const n={...w};delete n[id];return n;});}
 
   const total=((quote.lineItems||[])).reduce((s,li)=>s+(parseFloat(li.unitPrice)||0)*(parseInt(li.qty)||0),0);
   const ro=quote.saved;

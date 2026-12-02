@@ -108,3 +108,16 @@ export function WonOptionPicker({ T, fmt = v => "$" + Math.round(v).toLocaleStri
     </div>
   );
 }
+
+// Options with nothing left in them disappear (Paul): an option with no lines — or, with blankToo, only blank
+// lines — is removed, last first so the numbers stay right; with one option left, options switch off.
+export function dropEmptyOptions(q, blankToo = false) {
+  if (!hasOptions(q)) return q;
+  let out = q;
+  for (let n = q.options.length; n >= 1; n--) {
+    if (!hasOptions(out)) break;
+    const lines = linesOf(out, n);
+    if (!lines.length || (blankToo && lines.every(li => !String(li.sku || "").trim() && !String(li.description || "").trim()))) out = removeOption(out, n);
+  }
+  return out;
+}

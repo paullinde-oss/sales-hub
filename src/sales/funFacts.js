@@ -55,7 +55,7 @@ export function computeFacts({ orders, quotes = [], products = [], from, to }) {
   f.provinces = [...provinces]; f.states = [...states];
   f.usOrders = yo.filter(o => o.country === "US" || orderCurrency(o) === "USD").length;
 
-  let sy = 0, blanketFt = 0, wft = 0, sections = 0, drains = 0, pallets = 0;
+  let sy = 0, blanketFt = 0, wft = 0, sections = 0, drains = 0, pallets = 0, zoneM2 = 0;
   const prodCount = new Map();
   yo.forEach(o => (o.lines || []).forEach(l => {
     const q = l.qty || 0, sku = up(l.sku); if (!q || !sku) return;
@@ -66,7 +66,9 @@ export function computeFacts({ orders, quotes = [], products = [], from, to }) {
     const pal = parseFloat(prodBy.get(sku)?.pallet); if (pal > 0) pallets += q / pal;
     if (!/^(CUSTOM|LABELS)$/.test(sku)) { const c = prodCount.get(sku) || { sku, orders: new Set(), desc: l.desc }; c.orders.add(o.orderNo); prodCount.set(sku, c); }
   }));
-  Object.assign(f, { sy, blanketFt, wft, sections, drains, pallets });
+  // Turbidity curtain: each order ≈ one job; its curtain as a half-circle off the shore encloses L² ÷ 2π
+  yo.forEach(o => { const sec = (o.lines || []).reduce((n, l) => n + (isCurtain(l.sku) ? (l.qty || 0) : 0), 0); if (sec) { const L = sec * 50 * 0.3048; zoneM2 += (L * L) / (2 * Math.PI); } });
+  Object.assign(f, { sy, blanketFt, wft, sections, drains, pallets, zoneM2 });
   const top = [...prodCount.values()].sort((a, b) => b.orders.size - a.orders.size)[0];
   f.topProduct = top ? (prodBy.get(top.sku)?.product || prodBy.get(top.sku)?.description || top.desc || top.sku) : null;
 
@@ -107,9 +109,18 @@ export function placeFacts(f, places) {
   };
 }
 
+// ── Effectiveness estimates (typical published figures, rounded conservatively — always shown as estimates) ──
+export const EST = {
+  bareSoilTPerHa: 50,      // tonnes of soil a bare construction slope can lose per hectare in a season
+  blanketCut: 0.9,         // erosion control blankets cut that by ~90%
+  wattleSpacingM: 5,       // wattles are laid across a slope about every 5 m — each guards the strip above it
+  drainKgPerSeason: 50,    // sediment one catch basin donut / silt sack / drain guard holds back in a season
+  dumpTruckT: 15, wheelbarrowKg: 100, olympicPoolM2: 1250,
+};
+
 // The list shown on the page: { group, emoji, headline, line, quantity } — quantity = shows how much we sold
 export function factList(f, p = {}) {
-  const out = [], add = (group, emoji, headline, line, quantity = false) => out.push({ group, emoji, headline, line, quantity });
+  const out = [], add = (group, emoji, headline, line, quantity = false, note = "") => out.push({ group, emoji, headline, line, quantity, note });
   if (f.sy) {
     add("Coverage", "🏈", `${n0(f.sy / CFL_FIELD_SY)} football fields`, `Enough erosion control blanket to cover ${n0(f.sy / CFL_FIELD_SY)} Canadian football fields, end zones and all.`);
     add("Coverage", "🏒", `${n0(f.sy / NHL_RINK_SY)} hockey rinks`, `…or ${n0(f.sy / NHL_RINK_SY)} NHL hockey rinks.`);
@@ -128,6 +139,14 @@ export function factList(f, p = {}) {
     add("Shipping", "🚛", L >= 1000 ? `${n1(L / 1000)} km of trucks` : `${n0(L)} m of trucks`, `Our truckloads, parked bumper to bumper, would make a convoy ${L >= 1000 ? n1(L / 1000) + " km" : n0(L) + " metres"} long.`);
   }
   if (f.drains) add("Coverage", "🍩", `${n0(f.drains)} storm drains protected`, `Catch basin donuts, silt sacks and drain guards kept sediment out of ${n0(f.drains)} storm drains.`, true);
+  // Effectiveness (estimates)
+  if (f.sy) {
+    const ha = f.sy * 0.836127 / 10000, t = ha * EST.bareSoilTPerHa * EST.blanketCut;
+    if (t >= 1) add("Effectiveness (estimates)", "⛰️", `~${n0(t)} tonnes of soil saved`, `Our erosion control blankets kept an estimated ${n0(t)} tonnes of soil on the slopes — about ${n0(t / EST.dumpTruckT)} dump truck loads that didn't wash away.`, false, `Estimate: a bare slope can lose ~${EST.bareSoilTPerHa} t/ha in a season; blankets cut that by ~${EST.blanketCut * 100}%.`);
+  }
+  if (f.wft) { const ha = f.wft * 0.3048 * EST.wattleSpacingM / 10000; if (ha >= 0.1) add("Effectiveness (estimates)", "🌾", `~${n1(ha)} hectares of slope guarded`, `Our straw wattles guarded an estimated ${n1(ha)} hectares of slope, catching sediment before it reached the bottom.`, false, `Estimate: wattles are laid about every ${EST.wattleSpacingM} m down a slope; each guards the strip above it.`); }
+  if (f.drains) { const t = f.drains * EST.drainKgPerSeason / 1000; add("Effectiveness (estimates)", "🌧️", `~${n1(t)} tonnes kept out of storm drains`, `Our catch basin protection kept an estimated ${n1(t)} tonnes of sediment out of storm sewers, rivers and lakes — about ${n0(t * 1000 / EST.wheelbarrowKg)} wheelbarrows full.`, false, `Estimate: ~${EST.drainKgPerSeason} kg held back per drain per season (donuts, silt sacks, drain guards).`); }
+  if (f.zoneM2) add("Effectiveness (estimates)", "💧", `~${n1(f.zoneM2 / 10000)} hectares of water work zones`, `Our turbidity curtains fenced off an estimated ${n1(f.zoneM2 / 10000)} hectares of in-water work zones — about ${n0(f.zoneM2 / EST.olympicPoolM2)} Olympic swimming pools of water kept clear around them.`, false, "Estimate: each order is one job, its curtain set in a half-circle out from shore.");
   if (f.cities.length) add("Places", "📍", `${n0(f.cities.length)} cities & towns`, `BMP products went to ${n0(f.cities.length)} communities in ${[f.provinces.length && `${f.provinces.length} ${f.provinces.length > 1 ? "provinces & territories" : "province"}`, f.states.length && `${f.states.length} US state${f.states.length > 1 ? "s" : ""}`].filter(Boolean).join(" and ")}.`);
   if (p.smallest && p.popKnown >= 2) add("Places", "🏡", p.smallest.label, `Our smallest delivery stop: ${p.smallest.label}, population ${n0(p.smallest.pop)}. Big or small, we ship there.`);
   if (p.furthest) add("Places", "🧭", `${n0(p.furthest.km)} km away`, `Our furthest delivery went to ${p.furthest.label} — ${n1(p.furthest.km / BROOKS_CALGARY_KM)}× the drive from Brooks to Calgary.`);

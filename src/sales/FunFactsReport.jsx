@@ -72,6 +72,7 @@ export default function FunFactsReport({ T, db, orders, quotes = [], products = 
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 18, fontWeight: 800, color: T.text, lineHeight: 1.2 }}>{x.headline}</div>
               <div style={{ fontSize: 12, color: T.subtext, marginTop: 4, lineHeight: 1.5 }}>{x.line}</div>
+              {x.note && <div style={{ fontSize: 10, color: T.tableHeadText, marginTop: 3, fontStyle: "italic" }}>{x.note}</div>}
               <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 6 }}>
                 <button className="btn" style={{ fontSize: 10, padding: "2px 8px" }} onClick={() => copy(`${x.emoji} ${x.line}`, k)}>{copied === k ? "Copied ✓" : "Copy"}</button>
                 {x.quantity && <span style={{ fontSize: 10, color: "#e8a23a", fontWeight: 600 }}>shows a quantity</span>}

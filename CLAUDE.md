@@ -200,7 +200,7 @@ Live: https://saleshub.bmpsupplies.com (also https://paullinde-oss.github.io/sal
   Paul makes the graphics in Canva): pick a fiscal or calendar year → generic, shareable lines with Copy buttons, no dollars,
   mostly comparisons (blanket area → football fields / hockey rinks / Prince's Island Parks, blanket & wattle length, curtain
   height in CN Towers, pallets stacked, truck convoy, places: cities, smallest town by population, furthest, four corners,
-  × around the Earth, busiest weekday/month/day, repeat customers %, a quote every N hours, top product). Facts that reveal
+  × around the Earth, busiest weekday/month/day, repeat customers %, a quote every N hours, top product). **Effectiveness (estimates)** with the assumption shown (`EST` in funFacts.js): soil saved by blankets (bare slope ~50 t/ha/season × 90%), slope guarded by wattles (~5 m spacing), sediment kept out of storm drains (~50 kg per donut/sack/guard per season), water work zones fenced by curtain (per order, half-circle L²÷2π). Facts that reveal
   quantities are marked "shows a quantity" and left out of "Copy all". Towns: OpenStreetMap (position + population, 1/sec,
   saved in `config/geoCache.places`; older `config/geoCache.map` positions still used).
 - Must keep working for many years: nothing hard-coded to a year; FY lists grow from the data.

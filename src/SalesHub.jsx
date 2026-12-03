@@ -951,7 +951,22 @@ export default function SalesHub() {
         return next;
       });
     } else {
-      setProductsUSD(updater);
+      // USD view shows CAD prices auto-converted unless a USD price was typed. Edits are worked out on that
+      // view, and only the prices that differ from the auto-converted ones are kept as USD overrides
+      const PF = ["price","palletPrice","prepaid","prepaidPallet","truckPrice"];
+      const base = effectiveProductsUSD || [];
+      const next = typeof updater === 'function' ? updater(base) : updater;
+      const auto = new Map((productsCAD||[]).map(p => [p.sku, p]));
+      const rate = exchangeRate;
+      setProductsUSD(prev => {
+        const old = new Map((prev||[]).map(p => [p.sku, p]));
+        return (next||[]).map(p => {
+          const c = auto.get(p.sku) || {}, o = { ...(old.get(p.sku) || {}), sku: p.sku };
+          PF.forEach(f => { const v = parseFloat(p[f]), a = parseFloat(c[f]) > 0 ? Math.round(parseFloat(c[f]) * rate * 100) / 100 : NaN;
+            if (!isNaN(v) && v > 0 && Math.abs(v - a) >= 0.005) o[f] = p[f]; else delete o[f]; });
+          return o;
+        }).filter(o => PF.some(f => o[f] != null && o[f] !== ""));
+      });
     }
   }
   const productPages = useProductPages();
@@ -1039,10 +1054,11 @@ export default function SalesHub() {
   }),[quotes,searchQ]);
 
   const filteredProducts = useMemo(()=>{
-    if (!productSearch) return currentProducts;
+    const list = productCurrency==="CAD" ? productsCAD : (effectiveProductsUSD || productsUSD);
+    if (!productSearch) return list;
     const q=productSearch.toLowerCase();
-    return currentProducts.filter(p=>p.sku.toLowerCase().includes(q)||p.product.toLowerCase().includes(q)||p.description.toLowerCase().includes(q));
-  },[currentProducts,productSearch]);
+    return list.filter(p=>p.sku.toLowerCase().includes(q)||p.product.toLowerCase().includes(q)||p.description.toLowerCase().includes(q));
+  },[productCurrency,productsCAD,effectiveProductsUSD,productsUSD,productSearch]);
 
   function createNewQuote() {
     const q={id:Date.now(),quoteNum:nextQNum(quotes),name:"",company:"",prepaid:false,currency:"CAD",

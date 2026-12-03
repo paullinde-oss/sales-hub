@@ -16,7 +16,7 @@ import { writeOrder, removeOrder, listenOrders, buildPacks } from "./orderStore"
 import { useLogos, resizeImage, saveLogo, removeLogo, logoDevUrl, domainOf } from "./logos";
 import { yearCompare } from "./yearEndReport";
 import { openYearInReview, reviewPeriod } from "./yearInReview";
-import WrappedReport from "./WrappedReport";
+import FunFactsReport from "./FunFactsReport";
 import { buildCatalog, suggestSkus, isGenericSku } from "./skus";
 import { SkuLink } from "../products/ProductPreview";
 import IncomeStatement from "./IncomeStatement";
@@ -1175,7 +1175,7 @@ const REPORTS = [
   ["__h", "Sales"],
   ["fyreport", "Fiscal year-end report (sales & marketing)", "team"],
   ["yearend", "Year-End customer reports (PDF)"],
-  ["wrapped", "🎉 BMP Supplies Wrapped (year in fun facts)"],
+  ["funfacts", "🎉 Fun facts for posts"],
   ["salesrep", `${SALES_REP}'s sales`],
   ["customer", "Sales by customer"],
   ["product", "Sales by product / SKU"],
@@ -1362,7 +1362,7 @@ function ReportsView({ T, db, orders, settings, opts, currencyMode, openAccount,
           : rep === "forecast" ? <SalesForecastReport {...pp} />
           : rep === "reorder" ? <ReorderReport {...pp} />
           : <ProductTrendsReport {...pp} />;
-      })() : rep === "wrapped" ? <WrappedReport T={T} db={db} orders={orders} quotes={quotes} products={products} />
+      })() : rep === "funfacts" ? <FunFactsReport T={T} db={db} orders={orders} quotes={quotes} products={products} />
       : rep === "yearend" ? <YearEndPicker T={T} orders={orders} settings={settings} opts={opts} logos={logos} bmpLogo={bmpLogo} openAccount={openAccount} products={products} categories={categories} /> :
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>

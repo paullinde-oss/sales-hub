@@ -11,14 +11,10 @@
     "productpages": "esbuild scripts/productPages.mjs --bundle --platform=node --format=esm --packages=external --log-level=warning --outfile=.autosync/productpages.mjs && node .autosync/productpages.mjs"
   },
   "dependencies": {
-    "d3-geo": "3.1.1",
     "firebase": "^10.8.0",
     "pdfjs-dist": "3.11.174",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
-    "topojson-client": "3.1.0",
-    "us-atlas": "3.0.1",
-    "world-atlas": "2.0.2",
     "xlsx": "0.18.5"
   },
   "devDependencies": {

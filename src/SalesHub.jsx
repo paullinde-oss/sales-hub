@@ -3793,8 +3793,8 @@ NEW-SKU-001,New Product Name,Full product description here,,6,48,$99.00,$94.00,,
               style={{cursor:"pointer",accentColor:"#c8a96e",width:13,height:13}}/>
           </td>
           <td style={{fontFamily:"monospace",fontSize:11,color:T.accent,whiteSpace:"nowrap"}}><SkuLink sku={p.sku} product={p}/></td>
-          <td style={{fontSize:11,fontWeight:500,maxWidth:140,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{p.product}</td>
-          <td style={{fontSize:11,color:T.muted,maxWidth:200,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{p.description}</td>
+          <td style={{fontSize:11,fontWeight:500,whiteSpace:"nowrap"}}>{p.product}</td>
+          <td style={{fontSize:11,color:T.muted,maxWidth:420,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}} title={p.description}>{p.description}</td>
           <td style={{borderLeft:divider,borderRight:divider,padding:"3px 8px"}}>{stockData?<StockBadges items={stock.map.get(stockSku(p.sku))} T={T}/>:<span style={{fontSize:10,color:T.muted}}>…</span>}</td>
           <td style={{fontSize:11,fontFamily:"monospace",color:T.tableHeadText,textAlign:"right"}}>{p.pkg||"—"}</td>
           <td style={{fontSize:11,fontFamily:"monospace",color:T.tableHeadText,textAlign:"right"}}>{p.pallet||"—"}</td>
@@ -3828,7 +3828,7 @@ NEW-SKU-001,New Product Name,Full product description here,,6,48,$99.00,$94.00,,
           style={{cursor:"pointer",accentColor:"#c8a96e",width:13,height:13}}/>
       </th>
       <Th l="SKU" f="sku" style={{width:110,whiteSpace:"nowrap"}}/>
-      <Th l="Product" f="product" style={{width:140,whiteSpace:"nowrap"}}/>
+      <Th l="Product" f="product" style={{whiteSpace:"nowrap"}}/>
       <Th l="Description" f="description" style={{minWidth:280}}/>
       <th style={{width:180,minWidth:180,borderLeft:divider,borderRight:divider,whiteSpace:"nowrap"}}>Stock <button title="Read the stock sheets again" disabled={stockBusy} onClick={e=>{e.stopPropagation();loadStock(true);}} style={{border:"none",background:"transparent",color:T.muted,cursor:"pointer",fontSize:11,padding:0,marginLeft:4}}>{stockBusy?"…":"⟳"}</button></th>
       <Th l="Pkg" f="pkg" style={{textAlign:"right",width:50}}/>

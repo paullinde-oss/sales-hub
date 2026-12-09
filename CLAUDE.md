@@ -203,6 +203,10 @@ Live: https://saleshub.bmpsupplies.com (also https://paullinde-oss.github.io/sal
   × around the Earth, busiest weekday/month/day, repeat customers %, a quote every N hours, top product). **Effectiveness (estimates)** with the assumption shown (`EST` in funFacts.js): soil saved by blankets (bare slope ~50 t/ha/season × 90%), slope guarded by wattles (~5 m spacing), sediment kept out of storm drains (~50 kg per donut/sack/guard per season), water work zones fenced by curtain (per order, half-circle L²÷2π). Facts that reveal
   quantities are marked "shows a quantity" and left out of "Copy all". Towns: OpenStreetMap (position + population, 1/sec,
   saved in `config/geoCache.places`; older `config/geoCache.map` positions still used).
+  **🎨 Wrapped poster** (`wrappedPoster.js`): one 1080×1350 PNG in the "Slack Wrapped" style, BMP colours — Top 5 destinations /
+  products (ranked, no counts), tiles (football fields covered, peak month + busiest weekday, furthest delivery, smallest town,
+  × around the world, busiest day "(N orders)"), BMP personality "The Spring Rush Champions" (Paul's pick), footer; every text
+  editable on the page before download (not saved).
 - Must keep working for many years: nothing hard-coded to a year; FY lists grow from the data.
 
 ## Dropbox & order confirmations

@@ -70,7 +70,10 @@ export function computeFacts({ orders, quotes = [], products = [], from, to }) {
   yo.forEach(o => { const sec = (o.lines || []).reduce((n, l) => n + (isCurtain(l.sku) ? (l.qty || 0) : 0), 0); if (sec) { const L = sec * 50 * 0.3048; zoneM2 += (L * L) / (2 * Math.PI); } });
   Object.assign(f, { sy, blanketFt, wft, sections, drains, pallets, zoneM2 });
   const top = [...prodCount.values()].sort((a, b) => b.orders.size - a.orders.size)[0];
+  const nameOf = c => prodBy.get(c.sku)?.description || prodBy.get(c.sku)?.product || c.desc || c.sku;
   f.topProduct = top ? (prodBy.get(top.sku)?.product || prodBy.get(top.sku)?.description || top.desc || top.sku) : null;
+  // Top 5 products by number of orders (names only — no quantities) for the Wrapped poster
+  f.topProducts = [...prodCount.values()].sort((a, b) => b.orders.size - a.orders.size).slice(0, 5).map(nameOf);
 
   const per = new Map(); yo.forEach(o => { const k = o.cust?.key; if (k) per.set(k, (per.get(k) || 0) + 1); });
   const seen = new Set(before.map(o => o.cust?.key));
@@ -161,7 +164,7 @@ export function factList(f, p = {}) {
   if (f.quotes && f.workdays) { const h = f.workdays * 8 / f.quotes; add("People", "📄", h < 1 ? `A quote every ${Math.max(1, Math.round(h * 60))} minutes` : `A quote every ${n1(h)} hours`, `On an average working day, the team sent out a quote every ${h < 1 ? Math.max(1, Math.round(h * 60)) + " minutes" : n1(h) + " working hours"}.`); }
   if (f.busiestWeekday) add("Rhythm", "📅", `${f.busiestWeekday}`, `${f.busiestWeekday} were our busiest day of the week.`);
   if (f.busiestMonth) add("Rhythm", "☀️", f.busiestMonth, `${f.busiestMonth} was our busiest month of the year.`);
-  if (f.busiestDay) add("Rhythm", "⚡", new Date(f.busiestDay.date + "T12:00").toLocaleDateString("en-CA", { month: "long", day: "numeric" }), `Our busiest single day was ${new Date(f.busiestDay.date + "T12:00").toLocaleDateString("en-CA", { month: "long", day: "numeric" })}.`);
+  if (f.busiestDay) { const d = new Date(f.busiestDay.date + "T12:00").toLocaleDateString("en-CA", { month: "long", day: "numeric" }); add("Rhythm", "⚡", `${d} (${n0(f.busiestDay.orders)} orders)`, `Our busiest single day was ${d} — ${n0(f.busiestDay.orders)} orders in one day.`); }
   if (f.topProduct) add("Rhythm", "⭐", f.topProduct, `Our most-ordered product: ${f.topProduct}.`);
   return out;
 }

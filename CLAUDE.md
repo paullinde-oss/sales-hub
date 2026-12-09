@@ -17,7 +17,7 @@ Live: https://saleshub.bmpsupplies.com (also https://paullinde-oss.github.io/sal
 - React 18 + Vite 5, Firebase Firestore (project `bmp-sales-hub`, **free Spark plan**), pdfjs-dist 3.11.174.
 - `src/SalesHub.jsx` — the original app (one very large file: all the older tabs, login, layout).
 - Left-hand areas (Paul's grouping): Quotes · Sales Summary · Pipeline & Leads (Dashboard /
-  Pipeline / Leads) · Products & Price List · Costs & Margins · Prospecting · Shipping (Load Calculator / Turbidity
+  Pipeline / Leads / Prospecting) · Products & Price List · Costs & Margins · Shipping (Load Calculator / Turbidity
   Curtain Shipping / Package Dimensions) · Users & Access. Every area uses `TabPage` (in
   `SalesHub.jsx`) for the same top bar as Sales Summary — keep new areas consistent with it.
 - `src/pricelist/` — **Price Lists** (Products & Price List → Price Lists; only users with "Edit price
@@ -75,7 +75,7 @@ Live: https://saleshub.bmpsupplies.com (also https://paullinde-oss.github.io/sal
   website photo/name/description, current CAD/USD prices, DIMS rows, stock, sales (this FY vs last, top customers,
   last order; own accounts for John), quotes; cost + margins and a 🧮 Costs & Margins jump for cost viewers.
 - `src/pipeline/PipelineDashboard.jsx` — Pipeline & Leads dashboard (lead tiles hidden without "leads").
-- **Prospecting** (left-hand area; `src/prospecting/`; Users & Access → "Prospecting" tick, default Paul, Mark, Grant, Jeff —
+- **Prospecting** (Pipeline & Leads → Prospecting section since Dec 2026, with a Prospects / Grok bot switch; old `prospecting` tab id → pipeline; `src/prospecting/`; Users & Access → "Prospecting" tick, default Paul, Mark, Grant, Jeff —
   **never John**; `canProspect` in users.js). Firestore `prospects/{id}` + `prospectActivities/{id}` (cachedCollection — write with
   `putDoc`/`dropDoc`). Rules all in `rules.js` (tested: `npm test` → `tests/prospecting.test.mjs`, node:test via esbuild): statuses
   new→enriched→drafted→approved→sent→replied→meeting→no→on_hold; **every status change writes an activity**; touches max 4, next
@@ -148,6 +148,10 @@ Live: https://saleshub.bmpsupplies.com (also https://paullinde-oss.github.io/sal
   everywhere = `quoteValue()`: won → chosen option (`wonOption`, asked via `pickWonOption`), otherwise
   the **average** of the options. Win/loss counts are per quote. Quote Matches matches any option;
   "Mark quote won" pre-picks the closest option and collapses the quote to the actual order.
+- **Leads follow their quote** (Dec 2026, `leadQuoteLinks` in SalesHub.jsx, runs once quotes + leads have loaded from Firebase):
+  a lead's status = its quote's Won / Lost / Cold whichever screen changed the quote; a lead whose quote (`quoteNumber`) was
+  deleted moves to another quote for the same company (won first, else newest; `normName` match); with none it's listed in a
+  Leads banner "linked to a deleted quote" with a Delete button (never deleted automatically).
 - **Quotes never go Cold automatically** (Paul): an ignored quote stays in Pipeline "Overdue / Expires Soon"
   (expired or ≤7 days left; good for `validFor` days, default 30, restarted by a follow-up) until someone
   marks it Won, Lost or Cold. The old 60-day auto-cold rule was removed.

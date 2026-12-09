@@ -19,6 +19,7 @@ import SalesSummary from "./sales/SalesSummary";
 import AdminTab from "./admin/AdminTab";
 import { useUsers, findUser, canSee, DEFAULT_USERS, canEditPriceLists, canSeeCosts, canProspect } from "./admin/users";
 import ProspectingTab from "./prospecting/ProspectingTab";
+import { normName } from "./sales/accounts";
 import { useProspecting } from "./prospecting/store";
 import { signIn, tokenValid, listenLogins, listenMaster, changeOwnPassword } from "./sales/auth";
 import { setCostKey } from "./pricelist/costs";
@@ -747,7 +748,7 @@ export default function SalesHub() {
   const [activeTab, setActiveTab] = useState(() => {
     const t = sessionStorage.getItem(SS_OPEN_TAB);
     if (t) sessionStorage.removeItem(SS_OPEN_TAB);
-    return ({leads:"pipeline", loadcalc:"shipping", dims:"shipping", costcalc:"costs"})[t] || t || "quotes";
+    return ({leads:"pipeline", loadcalc:"shipping", dims:"shipping", costcalc:"costs", prospecting:"pipeline"})[t] || t || "quotes";
   });
   // Section shown inside the grouped areas (remembered on this computer)
   const [pipeSection, setPipeSection] = useLocalStorage('bmp_pipe_section', 'dashboard');
@@ -773,6 +774,7 @@ export default function SalesHub() {
   const [quoteSort, setQuoteSort] = useLocalStorage('bmp_quote_sort_v2', 'desc');
   const [exchangeRate, setExchangeRate] = useLocalStorage('bmp_exchange_rate', 0.73);
   const [leads, setLeadsState] = useState([]);      // synced from Firebase (collection "leads")
+  const [quotesFresh, setQuotesFresh] = useState(false), [leadsFresh, setLeadsFresh] = useState(false); // Firebase has answered (not just the browser copy)
   const [adSpend, setAdSpendState] = useState({});  // {year: {google, other}}, synced from Firebase (config/adSpend)
   // Prospecting (Paul, Mark, Grant, Jeff) — also handles the Grok bot's inbox while the hub is open
   const [prospectSection, setProspectSection] = useLocalStorage('bmp_prospect_section', 'list');
@@ -808,7 +810,8 @@ export default function SalesHub() {
   // This browser keeps a copy and only reads quotes changed since last time
   // (see cachedCollection.js). Sorted like before: savedDate text, newest-first.
   useEffect(() => {
-    const unsub = listenCollection(db, "quotes", (docs) => {
+    const unsub = listenCollection(db, "quotes", (docs, info) => {
+      if (info?.fresh) setQuotesFresh(true);
       const loaded = docs.filter(d => d.data.savedDate != null).map(d => ({ ...d.data, id: d.id }))
         .sort((a, b) => (a.savedDate < b.savedDate ? 1 : a.savedDate > b.savedDate ? -1 : a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
       setQuotes(loaded);
@@ -876,7 +879,8 @@ export default function SalesHub() {
   // numeric `id` intact, so this keeps editingId/editRow comparisons (which use
   // that numeric id) correct even right after an add or edit round-trips.
   useEffect(() => {
-    const unsub = listenCollection(db, "leads", (docs) => {
+    const unsub = listenCollection(db, "leads", (docs, info) => {
+      if (info?.fresh) setLeadsFresh(true);
       const loaded = docs.map(d => d.data);
       setLeadsState(loaded);
     }, (err) => {
@@ -924,6 +928,39 @@ export default function SalesHub() {
       return next;
     });
   }, []);
+
+  // ── Leads follow their quote (Paul, Dec 2026) ─────────────────────────────
+  // Whatever screen changes a quote (Pipeline, the quote itself, Quote Matches…), its lead gets the quote's
+  // Won / Lost / Cold. A lead whose quote was deleted moves to another quote for the same company (a won one
+  // first, else the newest); with none left it's listed in Leads as "linked to a deleted quote" to delete.
+  // Only once Firebase has answered for both, so a half-loaded list never moves anything.
+  const leadQuoteLinks = useMemo(() => {
+    if (!quotesFresh || !leadsFresh) return { fixes: [], orphans: [] };
+    const byNum = new Map(quotes.map(q => [String(q.quoteNum || "").trim(), q]));
+    const coKey = s => normName(s).trim();
+    const byCo = new Map();
+    quotes.forEach(q => { const k = coKey(q.company || q.name); if (!k) return; (byCo.get(k) || byCo.set(k, []).get(k)).push(q); });
+    const decided = st => ["won", "lost", "cold"].includes(st) ? st : null;
+    const fixes = [], orphans = [];
+    (leads || []).forEach(l => {
+      const qn = String(l.quoteNumber || "").trim(); if (!qn) return;
+      let q = byNum.get(qn), relink = null;
+      if (!q) {
+        const same = (byCo.get(coKey(l.company)) || []).slice().sort((a, b) => (b.quoteStatus === "won") - (a.quoteStatus === "won") || String(b.quoteNum).localeCompare(String(a.quoteNum)));
+        if (!same.length) { orphans.push(l); return; }
+        q = same[0]; relink = String(q.quoteNum || "");
+      }
+      const st = decided(q.quoteStatus);
+      if (relink || (st && l.status !== st)) fixes.push({ id: l.id, quoteNumber: relink || qn, status: st || l.status });
+    });
+    return { fixes, orphans };
+  }, [quotes, leads, quotesFresh, leadsFresh]);
+  useEffect(() => {
+    const { fixes } = leadQuoteLinks; if (!fixes.length) return;
+    const m = new Map(fixes.map(f => [String(f.id), f]));
+    setLeads(prev => prev.map(l => { const f = m.get(String(l.id)); return f && (l.status !== f.status || l.quoteNumber !== f.quoteNumber) ? { ...l, status: f.status, quoteNumber: f.quoteNumber } : l; }));
+  }, [leadQuoteLinks]); // eslint-disable-line
+  const deleteOrphanLeads = () => { const ids = new Set(leadQuoteLinks.orphans.map(l => String(l.id))); setLeads(prev => prev.filter(l => !ids.has(String(l.id)))); };
 
   // ── Firebase: sync adSpend ──────────────────────────────────────────────────
   useEffect(() => {
@@ -1267,11 +1304,10 @@ ${quoteNumLine}
     {id:"pipeline", label:"Pipeline & Leads",      icon:"pipeline"},
     {id:"products", label:"Products & Price List", icon:"products"},
     {id:"costs",    label:"Costs & Margins",       icon:"calc"},
-    {id:"prospecting", label:"Prospecting",        icon:"target"},
     {id:"shipping", label:"Shipping",              icon:"truck"},
     {id:"admin",    label:"Users & Access",        icon:"admin"},
   ];
-  const TABS = ALL_SIDEBAR_TABS.filter(t => t.id === "costs" ? canSeeCosts(currentUser) : t.id === "prospecting" ? canProspect(currentUser) : canSee(currentUser, t.id));
+  const TABS = ALL_SIDEBAR_TABS.filter(t => t.id === "costs" ? canSeeCosts(currentUser) : canSee(currentUser, t.id));
   // If someone lands on a tab they can't see (e.g. after permissions change), move them to one they can
   useEffect(() => {
     if (authed && TABS.length && !TABS.some(t => t.id === activeTab)) setActiveTab(TABS[0].id);
@@ -1384,12 +1420,19 @@ ${quoteNumLine}
             openEmailModal={openEmailModal} generatePDF={generatePDF} deleteConfirm={deleteConfirm} setDeleteConfirm={setDeleteConfirm} deleteQuote={deleteQuote} duplicateQuote={duplicateQuote} quoteSort={quoteSort} setQuoteSort={setQuoteSort} closeConfirm={closeConfirm} setCloseConfirm={setCloseConfirm} exchangeRate={exchangeRate} onQuoteStatusChange={updateQuoteStatus} T={T}/></TabPage>}
           {activeTab==="sales"&&canSee(currentUser,"sales")&&<SalesSummary T={T} db={db} quotes={quotes} updateQuoteStatus={updateQuoteStatus} loginName={loginName} user={currentUser} bmpLogo={BMP_LOGO_FULL} leads={leads} adSpend={adSpend} canSeeLeads={canSee(currentUser,"leads")} products={productsCAD} categories={categories} subCategories={subCategories} costs={costs} canCosts={canSeeCosts(currentUser)} loadStock={()=>loadStockSheets(false).then(stockBySku)} focus={salesFocus}/>}
           {activeTab==="pipeline"&&(()=>{
-            const sections=[["dashboard","Dashboard"],["pipeline","Pipeline"],...(canSee(currentUser,"leads")?[["leads","Leads"]]:[])];
+            const sections=[["dashboard","Dashboard"],["pipeline","Pipeline"],...(canSee(currentUser,"leads")?[["leads","Leads"]]:[]),...(canProspect(currentUser)?[["prospecting","Prospecting"]]:[])];
             const sec=sections.some(x=>x[0]===pipeSection)?pipeSection:"dashboard";
             return <TabPage T={T} title="PIPELINE & LEADS" sections={sections} active={sec} onSelect={setPipeSection}>
               {sec==="dashboard"&&<PipelineDashboard T={T} quotes={quotes} leads={leads} adSpend={adSpend} canSeeLeads={canSee(currentUser,"leads")} usdToCad={exchangeRate?1/exchangeRate:1.37} ownOnly={currentUser?.salesScope==="own"} loginName={loginName} go={setPipeSection}/>}
               {sec==="pipeline"&&<PipelineTab quotes={quotes} setQuotes={setQuotes} T={T} loginName={loginName} setActiveQuote={setActiveQuote} setActiveTab={setActiveTab} leads={leads} setLeads={setLeads}/>}
-              {sec==="leads"&&<LeadTrackingTab leads={leads} setLeads={setLeads} adSpend={adSpend} setAdSpend={setAdSpend} quotes={quotes} setQuotes={setQuotes} T={T} loginName={loginName} focus={leadFocus}/>}
+              {sec==="leads"&&<LeadTrackingTab orphans={leadQuoteLinks.orphans} onDeleteOrphans={deleteOrphanLeads} leads={leads} setLeads={setLeads} adSpend={adSpend} setAdSpend={setAdSpend} quotes={quotes} setQuotes={setQuotes} T={T} loginName={loginName} focus={leadFocus}/>}
+              {sec==="prospecting"&&canProspect(currentUser)&&<div style={{flex:1,minHeight:0,display:"flex",flexDirection:"column"}}>
+                <div style={{display:"flex",gap:4,padding:"8px 16px 0"}}>{[["list","Prospects"],["bot",`Grok bot${prospecting.inbox.length?` (${prospecting.inbox.length} waiting)`:""}`]].map(([k,l])=>{const on=(prospectSection==="bot"?"bot":"list")===k; return <button key={k} onClick={()=>setProspectSection(k)} style={{background:on?T.activeBg:"transparent",border:`1px solid ${on?T.borderLight:"transparent"}`,color:on?T.gold:T.subtext,padding:"4px 12px",fontSize:11,borderRadius:2,cursor:"pointer"}}>{l}</button>;})}</div>
+                <ProspectingTab T={T} pro={prospecting} section={prospectSection} loginName={loginName}
+                  owners={(users||DEFAULT_USERS).filter(canProspect).map(u=>u.name)}
+                  onOpenCustomer={key=>{setSalesFocus({key,n:Date.now()});setActiveTab("sales");}}
+                  onOpenLead={id=>{setLeadFocus({id,n:Date.now()});setPipeSection("leads");}}/>
+              </div>}
             </TabPage>;
           })()}
           {activeTab==="products"&&(()=>{
@@ -1412,12 +1455,6 @@ ${quoteNumLine}
           })()}
           {activeTab==="costs"&&canSeeCosts(currentUser)&&<TabPage T={T} title="COSTS & MARGINS" sections={[["costs","Product costs"],["overview","Overview"],["volume","Volume & break-even"],["settings","Overhead & targets"],["log","Change log"]]} active={["costs","overview","volume","settings","log"].includes(marginSection)?marginSection:"costs"} onSelect={setMarginSection}>
             <CostsMargins T={T} db={db} section={marginSection} setSection={setMarginSection} mbook={marginBook} costs={costs} loginName={loginName} productsCAD={productsCAD} productsUSD={productsUSD} categories={categories} focusSku={costFocus} onFocusDone={()=>setCostFocus(null)}/>
-          </TabPage>}
-          {activeTab==="prospecting"&&canProspect(currentUser)&&<TabPage T={T} title="PROSPECTING" sections={[["list","Prospects"],["bot",`Grok bot${prospecting.inbox.length?` (${prospecting.inbox.length} waiting)`:""}`]]} active={prospectSection==="bot"?"bot":"list"} onSelect={setProspectSection}>
-            <ProspectingTab T={T} pro={prospecting} section={prospectSection} loginName={loginName}
-              owners={(users||DEFAULT_USERS).filter(canProspect).map(u=>u.name)}
-              onOpenCustomer={key=>{setSalesFocus({key,n:Date.now()});setActiveTab("sales");}}
-              onOpenLead={id=>{setLeadFocus({id,n:Date.now()});setPipeSection("leads");setActiveTab("pipeline");}}/>
           </TabPage>}
           {activeTab==="shipping"&&<TabPage T={T} title="SHIPPING" sections={[["loadcalc","Load Calculator"],["curtain","Turbidity Curtain Shipping"],["dims","Package Dimensions"]]} active={shipSection} onSelect={setShipSection}>
             {shipSection==="loadcalc"&&<LoadCalcTab T={T}/>}
@@ -6731,7 +6768,7 @@ function PipelineTab({quotes, setQuotes, T, loginName, setActiveQuote, setActive
 }
 
 // ─── Lead Tracking Tab ─────────────────────────────────────────────────────────
-function LeadTrackingTab({leads, setLeads, adSpend, setAdSpend, quotes, setQuotes, T, loginName, focus}) {
+function LeadTrackingTab({leads, setLeads, adSpend, setAdSpend, quotes, setQuotes, T, loginName, focus, orphans = [], onDeleteOrphans}) {
   const currentYear = new Date().getFullYear();
   const [selectedYear, setSelectedYear] = useState(currentYear);
   // Jump to one lead (from Prospecting → "Open the lead"): its year, highlighted, scrolled into view
@@ -6980,6 +7017,13 @@ function LeadTrackingTab({leads, setLeads, adSpend, setAdSpend, quotes, setQuote
 
   return (
     <div style={{display:'flex',flexDirection:'column',height:'100%',overflow:'hidden',background:T.bg,fontFamily:"'Helvetica Neue',Helvetica,Arial,sans-serif"}}>
+
+      {orphans.length>0&&<div style={{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap',padding:'8px 16px',background:'rgba(232,162,58,.12)',borderBottom:`1px solid ${T.border}`,fontSize:12,color:T.text,flexShrink:0}}>
+        <span>⚠ <b>{orphans.length} lead{orphans.length===1?" is":"s are"} linked to a deleted quote</b> and the company has no other quote:</span>
+        <span style={{color:T.subtext,fontSize:11}}>{orphans.slice(0,6).map(l=>`${l.company||l.contact||"?"} (${l.quoteNumber})`).join(" · ")}{orphans.length>6?` · +${orphans.length-6} more`:""}</span>
+        <div style={{flex:1}}/>
+        <button className="btn-del" style={{fontSize:11,padding:"3px 10px"}} onClick={()=>{ if(confirm(`Delete these ${orphans.length} lead${orphans.length===1?"":"s"}? Their quotes were already deleted.\n\n${orphans.map(l=>`${l.company||l.contact} — ${l.quoteNumber}`).join("\n")}`)) onDeleteOrphans?.(); }}>Delete {orphans.length===1?"it":`these ${orphans.length}`}</button>
+      </div>}
 
       {/* Year selector */}
       <div style={{display:'flex',alignItems:'center',gap:12,padding:'10px 16px',background:T.headerBg,borderBottom:`1px solid ${T.border}`,flexShrink:0,flexWrap:'wrap'}}>
